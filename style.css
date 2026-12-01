@@ -873,7 +873,7 @@ h1, h2, h3, h4 {
     color: var(--color-gold-metallic);
 }
 
-/* Modal de scanner de rótulo */
+/* Modal de câmera */
 .modal-overlay {
     position: fixed;
     top: 0;
@@ -1529,8 +1529,6 @@ footer {
 
 /*  CORREÇÃO MOBILE – Modal de detalhes do vinho */
 
-/* Overlay: usa a altura real da tela no celular (100vh ignora a barra do navegador)
-   e permite rolar caso o modal seja maior que a tela */
 .modal-overlay {
     height: 100vh;
     height: 100dvh;
@@ -1539,7 +1537,6 @@ footer {
     overscroll-behavior: contain;
 }
 
-/* O card nunca passa da tela e rola por dentro */
 .modal-card,
 .scanner-card {
     max-height: calc(100dvh - 32px);
@@ -1547,7 +1544,6 @@ footer {
     margin: auto;
 }
 
-/* Evita que conteúdo longo "empurre" a coluna do grid para fora do card */
 .modal-grid > *,
 .modal-wine-info,
 .modal-wine-tabs,
@@ -1572,7 +1568,7 @@ footer {
 @media (max-width: 600px) {
     .modal-card {
         width: 94%;
-        padding: 56px 16px 20px;   /* espaço em cima para o botão de fechar */
+        padding: 56px 16px 20px;
     }
 
     .modal-close-btn {
@@ -1593,7 +1589,6 @@ footer {
 
     #modal-wine-name { font-size: 1.25rem; line-height: 1.3; }
 
-    /* Abas: dividem a largura igualmente e quebram o texto se precisar */
     .tabs-header {
         gap: 4px;
         margin-bottom: 18px;
@@ -1607,7 +1602,6 @@ footer {
         line-height: 1.25;
     }
 
-    /* Cards de temperatura / aeração: um embaixo do outro */
     .service-tips-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: 12px;
@@ -1628,7 +1622,6 @@ footer {
 
     .spotify-playlist-wrapper { padding: 16px; }
 
-    /* Lista de preços */
     .comparison-row {
         padding: 12px 14px;
         gap: 10px;
@@ -1637,7 +1630,6 @@ footer {
 }
 
 /* ---------- Pratos sugeridos para o vinho ---------- */
-/* Espaço entre os cards de perfil/temperatura e a lista de pratos */
 #wf-lista { margin-top: 16px; }
 
 .wm-card-content h4.wf-prato-nome {
@@ -1756,4 +1748,54 @@ footer {
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+/* ---------- Miniatura da foto anexada na barra de busca ---------- */
+.search-input-column {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    justify-content: center;
+}
+
+.attached-image-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(212, 175, 55, 0.12);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 6px;
+    padding: 5px 10px;
+    margin: 4px 15px 6px 15px;
+    width: fit-content;
+    font-size: 0.85rem;
+    color: var(--color-gold-bright);
+}
+
+.attached-image-box.hidden {
+    display: none;
+}
+
+.attached-image-box img {
+    width: 34px;
+    height: 34px;
+    object-fit: cover;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.attached-image-box button {
+    background: transparent;
+    border: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 2px 4px;
+    display: flex;
+    align-items: center;
+    transition: var(--transition-fast);
+}
+
+.attached-image-box button:hover {
+    color: #ffffff;
 }

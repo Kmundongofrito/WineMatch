@@ -70,7 +70,7 @@ function escapeHtml(valor) {
 // Controlador principal da aplicação
 class WineMatchApp {
     constructor() {
-        this.currentScanMatch = null;
+        this.imagemAnexada = null; // Guarda o base64 da foto anexada
         this.cameraStream = null;
         this.modoBusca = "prato"; // "prato" busca vinhos | "vinho" busca pratos
         this.vinhoPesquisado = null;          // vinho da última busca "vinho -> pratos"
@@ -88,10 +88,10 @@ class WineMatchApp {
 
     initTeclado() {
         document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape") return;
-        document.querySelectorAll(".modal-overlay.open, .login-drawer-overlay.open").forEach((el) => el.classList.remove("open"));
-        document.body.classList.remove("modal-open");
-        this.fecharCamera();
+            if (e.key !== "Escape") return;
+            document.querySelectorAll(".modal-overlay.open, .login-drawer-overlay.open").forEach((el) => el.classList.remove("open"));
+            document.body.classList.remove("modal-open");
+            this.fecharCamera();
         });
     }
 
@@ -120,83 +120,25 @@ class WineMatchApp {
         });
     }
 
-    /* 2. Gaveta de Login
-    initLoginDrawer() {
-        const loginDrawer = document.getElementById("login-drawer");
-        const btnOpen = document.getElementById("btn-open-login");
-        const btnClose = document.getElementById("btn-close-login");
-        const loginForm = document.getElementById("login-form");
-        const googleLogin = document.getElementById("btn-google-login");
-
-        const openDrawer = () => {
-            loginDrawer.classList.add("open");
-            document.body.classList.add("modal-open");
-        };
-
-        const closeDrawer = () => {
-            loginDrawer.classList.remove("open");
-            if (!document.querySelector(".modal-overlay.open")) {
-                document.body.classList.remove("modal-open");
-            }
-        };
-
-        btnOpen.addEventListener("click", openDrawer);
-        btnClose.addEventListener("click", closeDrawer);
-
-        loginDrawer.addEventListener("click", (e) => {
-            if (e.target === loginDrawer) closeDrawer();
-        });
-
-        loginForm.addEventListener("submit", (e) => {
-            e.preventDefault();
-            this.mostrarAviso("O login ainda não está disponível nesta versão.");
-            closeDrawer();
-        });
-
-        if (googleLogin) {
-            googleLogin.addEventListener("click", () => {
-                this.mostrarAviso("O login com Google ainda não está disponível.");
-                closeDrawer();
-            });
-        }
-    } */
-
-    // 3. Scanner de Rótulo (câmera + IA)
+    // 3. Câmera / Anexo de Foto
     initScannerModal() {
         const scannerModal = document.getElementById("scanner-modal");
         const btnOpen = document.getElementById("btn-scan-label");
         const btnClose = document.getElementById("btn-close-scanner");
         const btnTrigger = document.getElementById("btn-trigger-scan");
         const btnGallery = document.getElementById("btn-scan-gallery");
-        const btnRetry = document.getElementById("btn-scan-retry");
         const fileInput = document.getElementById("scanner-file");
-        const btnUseScanned = document.getElementById("btn-use-scanned");
-        const actions = document.getElementById("scanner-actions");
-        const analysisOverlay = document.getElementById("scanner-analysis-overlay");
-        const statusText = document.getElementById("scanner-status-text");
-        const resultBox = document.getElementById("scanner-result");
-        const scannedLabel = document.getElementById("scanned-label");
-        const scannedTitle = document.getElementById("scanned-wine-title");
-        const scannedDesc = document.getElementById("scanned-desc");
         const video = document.getElementById("scanner-video");
-        const preview = document.getElementById("scanner-preview");
         const placeholder = document.getElementById("scanner-placeholder");
-        const foodInput = document.getElementById("food-input");
 
-        // Volta para o estado inicial: câmera ligada, sem foto e sem resultado
+        // Volta para o estado inicial: câmera ligada
         const prepararCamera = async () => {
-            resultBox.classList.add("hidden");
-            analysisOverlay.classList.add("hidden");
-            preview.classList.add("hidden");
-            actions.classList.remove("hidden");
-            this.currentScanMatch = null;
-
             const ligou = await this.abrirCamera(video);
             video.classList.toggle("hidden", !ligou);
             placeholder.classList.toggle("hidden", ligou);
 
             if (!ligou) {
-                this.mostrarAviso("Não consegui abrir a câmera. Você pode tirar a foto pelo botão abaixo.");
+                this.mostrarAviso("Não consegui abrir a câmera. Você pode selecionar uma foto pelo botão abaixo.");
             }
         };
 
@@ -212,40 +154,11 @@ class WineMatchApp {
             document.body.classList.remove("modal-open");
         };
 
-        // Recebe a foto (da câmera ou da galeria), mostra na tela e manda para a IA
-        const analisar = async (fotoBase64) => {
-            this.fecharCamera();
-            preview.src = fotoBase64;
-            preview.classList.remove("hidden");
-            video.classList.add("hidden");
-            placeholder.classList.add("hidden");
-            actions.classList.add("hidden");
-            analysisOverlay.classList.remove("hidden");
-            statusText.textContent = "Lendo a imagem...";
-
-            try {
-                const leitura = await this.analisarImagem(fotoBase64);
-                analysisOverlay.classList.add("hidden");
-
-                if (!["vinho", "prato"].includes(leitura.tipo) || !leitura.nome) {
-                    this.mostrarAviso(leitura.observacao || "Não consegui identificar um vinho ou prato nessa foto.");
-                    prepararCamera();
-                    return;
-                }
-
-                this.currentScanMatch = { tipo: leitura.tipo, nome: leitura.nome };
-                scannedLabel.textContent = leitura.tipo === "vinho" ? "Vinho identificado:" : "Prato identificado:";
-                scannedTitle.textContent = leitura.nome;
-                scannedDesc.textContent = leitura.tipo === "vinho"
-                    ? "Vamos buscar os pratos que combinam com ele."
-                    : "Vamos buscar o vinho que combina com ele.";
-                resultBox.classList.remove("hidden");
-            } catch (error) {
-                console.error("Erro ao analisar a foto:", error);
-                analysisOverlay.classList.add("hidden");
-                this.mostrarAviso(error.message);
-                prepararCamera();
-            }
+        // Recebe a foto, anexa na barra de busca e fecha o modal para o usuário poder digitar
+        const concluirCaptura = (fotoBase64) => {
+            this.anexarImagem(fotoBase64);
+            closeScanner();
+            document.getElementById("food-input").focus();
         };
 
         btnOpen.addEventListener("click", openScanner);
@@ -258,7 +171,7 @@ class WineMatchApp {
         // Botão principal: com a câmera ligada tira a foto; sem câmera abre o seletor do celular
         btnTrigger.addEventListener("click", () => {
             if (this.cameraStream) {
-                analisar(this.capturarFoto(video));
+                concluirCaptura(this.capturarFoto(video));
             } else {
                 fileInput.click();
             }
@@ -273,23 +186,34 @@ class WineMatchApp {
 
             try {
                 const fotoBase64 = await this.arquivoParaBase64(arquivo);
-                analisar(fotoBase64);
+                concluirCaptura(fotoBase64);
             } catch (error) {
                 console.error("Erro ao abrir a imagem:", error);
                 this.mostrarAviso("Não consegui abrir essa imagem.");
             }
         });
+    }
 
-        btnRetry.addEventListener("click", prepararCamera);
+    anexarImagem(fotoBase64) {
+        this.imagemAnexada = fotoBase64;
+        const previewBox = document.getElementById("attached-image-preview");
+        const thumb = document.getElementById("attached-image-thumb");
+        const foodInput = document.getElementById("food-input");
 
-        btnUseScanned.addEventListener("click", () => {
-            if (this.currentScanMatch) {
-                foodInput.value = this.currentScanMatch.nome;
-                this.modoBusca = this.currentScanMatch.tipo;
-                closeScanner();
-                this.consultarSommelier();
-            }
-        });
+        thumb.src = fotoBase64;
+        previewBox.classList.remove("hidden");
+        foodInput.placeholder = "Adicione um detalhe (opcional) ou clique em Buscar...";
+    }
+
+    removerImagem() {
+        this.imagemAnexada = null;
+        const previewBox = document.getElementById("attached-image-preview");
+        const thumb = document.getElementById("attached-image-thumb");
+        const foodInput = document.getElementById("food-input");
+
+        thumb.src = "";
+        previewBox.classList.add("hidden");
+        foodInput.placeholder = "Ex: risoto de cogumelos, picanha na brasa";
     }
 
     // Liga a câmera traseira (no PC usa a webcam) e mostra no <video>
@@ -542,6 +466,7 @@ class WineMatchApp {
         const searchBtn = document.getElementById("sommelier-btn");
         const foodInput = document.getElementById("food-input");
         const copyBtn = document.getElementById("btn-copy-result");
+        const btnRemoveImg = document.getElementById("btn-remove-image");
 
         searchBtn.addEventListener("click", () => this.consultarSommelier());
         foodInput.addEventListener("input", () => { this.modoBusca = "prato"; });
@@ -549,8 +474,13 @@ class WineMatchApp {
             if (e.key === "Enter") this.consultarSommelier();
         });
 
+        if (btnRemoveImg) {
+            btnRemoveImg.addEventListener("click", () => this.removerImagem());
+        }
+
         document.querySelectorAll(".chip-prato").forEach((chip) => {
             chip.addEventListener("click", () => {
+                this.removerImagem();
                 foodInput.value = chip.textContent.trim();
                 this.modoBusca = "prato";
                 this.consultarSommelier();
@@ -560,18 +490,18 @@ class WineMatchApp {
         copyBtn.addEventListener("click", () => this.copiarHarmonizacao());
     }
 
-    // Busca a harmonização com a IA (JSON estruturado)
+    // Busca a harmonização com a IA (aceita texto, foto ou ambos)
     async consultarSommelier() {
         const input = document.getElementById("food-input").value.trim();
+        const temImagem = Boolean(this.imagemAnexada);
         const searchBtn = document.getElementById("sommelier-btn");
         const loading = document.getElementById("sommelier-loading");
         const resultCard = document.getElementById("sommelier-result");
         const foodsCard = document.getElementById("wine-foods-result");
         const loadingTitle = document.getElementById("sommelier-loading-title");
-        const modo = this.modoBusca;
 
-        if (!input) {
-            this.mostrarAviso("Digite um prato para buscar a harmonização.");
+        if (!input && !temImagem) {
+            this.mostrarAviso("Digite um prato ou anexe uma foto para buscar a harmonização.");
             return;
         }
 
@@ -579,16 +509,57 @@ class WineMatchApp {
         loading.style.display = "block";
         resultCard.style.display = "none";
         foodsCard.style.display = "none";
-        loadingTitle.textContent = modo === "vinho"
-            ? "Escolhendo os pratos para o seu vinho..."
-            : "Escolhendo o vinho para o seu prato...";
 
         document.getElementById("results-section").classList.add("active");
         document.getElementById("results-section").scrollIntoView({ behavior: "smooth" });
 
-        const prompt = `
+        try {
+            let alvoBusca = input;
+            let modo = this.modoBusca;
+
+            // Se houver imagem anexada, primeiro identifica o que está na foto considerando o texto digitado
+            if (temImagem) {
+                loadingTitle.textContent = "Analisando a imagem enviada...";
+                const leitura = await this.analisarImagem(this.imagemAnexada);
+
+                if (!["vinho", "prato"].includes(leitura.tipo) || !leitura.nome) {
+                    throw new Error(leitura.observacao || "Não consegui identificar um vinho ou prato nessa foto.");
+                }
+
+                modo = leitura.tipo;
+                // Combina o que a IA viu na foto com o que o usuário digitou (se digitou algo)
+                alvoBusca = input ? `${leitura.nome} (${input})` : leitura.nome;
+            }
+
+            loadingTitle.textContent = modo === "vinho"
+                ? "Escolhendo os pratos para o seu vinho..."
+                : "Escolhendo o vinho para o seu prato...";
+
+            if (modo === "vinho") {
+                const resultado = await this.chamarIA(this.montarPromptPratos(alvoBusca));
+                this.renderizarPratos(resultado);
+            } else {
+                const prompt = this.montarPromptVinho(alvoBusca);
+                const resultado = await this.chamarIA(prompt);
+                this.renderizarResultado(resultado);
+            }
+        } catch (error) {
+            console.error("Detalhes do erro:", error);
+            this.mostrarAviso(error.message);
+        } finally {
+            searchBtn.disabled = false;
+            loading.style.display = "none";
+            if (resultCard.style.display === "none" && foodsCard.style.display === "none") {
+                document.getElementById("results-section").classList.remove("active");
+            }
+        }
+    }
+
+    // Prompt principal: o usuário informou um prato (ou foto de prato) e quer o vinho ideal
+    montarPromptVinho(alvoBusca) {
+        return `
             Você é um Sommelier e Curador Enogastronômico de alta gastronomia.
-            O usuário informou a seguinte refeição ou preferência: "${input}".
+            O usuário informou a seguinte refeição ou preferência: "${alvoBusca}".
 
             AVALIAÇÃO DE CONTEXTO:
             - Verifique se a mensagem do usuário realmente se refere a comida, bebida, restaurante ou gastronomia.
@@ -634,23 +605,6 @@ class WineMatchApp {
               ]
             }
         `;
-
-        try {
-            if (modo === "vinho") {
-                const resultado = await this.chamarIA(this.montarPromptPratos(input));
-                this.renderizarPratos(resultado);
-            } else {
-                const resultado = await this.chamarIA(prompt);
-                this.renderizarResultado(resultado);
-            }
-        } catch (error) {
-            console.error("Detalhes do erro:", error);
-            this.mostrarAviso(error.message);
-        } finally {
-            searchBtn.disabled = false;
-            loading.style.display = "none";
-            if (resultCard.style.display === "none" && foodsCard.style.display === "none") document.getElementById("results-section").classList.remove("active");
-        }
     }
 
     // Prompt do caminho inverso: o usuário informou um vinho e quer saber o que servir
@@ -662,7 +616,7 @@ class WineMatchApp {
             Sugira pratos que combinem com ele, pensando em corpo, acidez, taninos e estilo do vinho.
             Se a mensagem não for um vinho, responda no campo "perfil" pedindo educadamente que informe um vinho e deixe "pratos" vazio.
 
-            Responda EXCLUSIVAMENTE um objeto JSON válido, sem texto introdutório nem blocos markdown, com exatamente esta estrutura:
+            Responda EXCLUSAMENTE um objeto JSON válido, sem texto introdutório nem blocos markdown, com exatamente esta estrutura:
             {
               "vinho": "Nome do vinho com uva e região quando possível",
               "perfil": "Descrição curta do estilo do vinho (corpo, acidez, taninos, aromas)",

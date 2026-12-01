@@ -134,12 +134,23 @@
                 
                 <!-- Barra de Busca -->
                 <div class="search-box-wrapper">
-                    <div class="search-bar">
-                        <i class="fa-solid fa-utensils search-icon"></i>
-                        <input type="text" id="food-input" maxlength="120" aria-label="Prato ou refeição" placeholder="Ex: risoto de cogumelos, picanha na brasa">
-                        <button id="btn-scan-label" class="btn-scan" title="Escanear rótulo ou prato" aria-label="Escanear rótulo ou prato" type="button">
-                            <i class="fa-solid fa-camera"></i>
-                        </button>
+                    <div class="search-input-column">
+                        <!-- Miniatura da imagem anexada -->
+                        <div id="attached-image-preview" class="attached-image-box hidden">
+                            <img id="attached-image-thumb" src="" alt="Imagem anexada">
+                            <span>Imagem anexada</span>
+                            <button type="button" id="btn-remove-image" aria-label="Remover imagem" title="Remover imagem">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+
+                        <div class="search-bar">
+                            <i class="fa-solid fa-utensils search-icon"></i>
+                            <input type="text" id="food-input" maxlength="120" aria-label="Prato ou refeição" placeholder="Ex: risoto de cogumelos, picanha na brasa">
+                            <button id="btn-scan-label" class="btn-scan" title="Fotografar vinho ou prato" aria-label="Fotografar vinho ou prato" type="button">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
                     </div>
                     <button id="sommelier-btn" class="btn-gold btn-search" type="button">
                         Buscar Harmonização
@@ -293,29 +304,23 @@
         </div>
     </section>
 
-    <!-- Modal de scanner de rótulo -->
+    <!-- Modal de câmera -->
     <div id="scanner-modal" class="modal-overlay" role="dialog" aria-modal="true">
         <div class="scanner-card">
-            <button id="btn-close-scanner" class="btn-close modal-close-btn" aria-label="Fechar Scanner" type="button">
+            <button id="btn-close-scanner" class="btn-close modal-close-btn" aria-label="Fechar Câmera" type="button">
                 <i class="fa-solid fa-xmark"></i>
             </button>
-            <h3>Scanner de Rótulo</h3>
-            <p>Aponte a câmera para o rótulo do vinho ou para o prato que vai servir.</p>
+            <h3>Aponte o vinho ou o prato desejado</h3>
+            <p>Tire uma foto ou escolha uma imagem da galeria para anexar à sua busca.</p>
             
             <div class="scanner-viewport">
                 <video id="scanner-video" class="scanner-video hidden" autoplay playsinline muted></video>
-                <img id="scanner-preview" class="scanner-preview hidden" alt="Foto enviada para análise">
+                <img id="scanner-preview" class="scanner-preview hidden" alt="Foto capturada">
                 <div id="scanner-placeholder" class="scanner-video-sim">
                     <i class="fa-solid fa-wine-bottle scanner-bottle-icon"></i>
                 </div>
                 <canvas id="scanner-canvas" hidden></canvas>
-                <div class="scanner-laser"></div>
                 <div class="scanner-corners"></div>
-                
-                <div id="scanner-analysis-overlay" class="scanner-analysis-overlay hidden">
-                    <div class="loader-circle"></div>
-                    <span id="scanner-status-text">Preparando leitura...</span>
-                </div>
             </div>
 
             <div id="scanner-actions" class="scanner-actions">
@@ -327,18 +332,6 @@
                 </button>
             </div>
             <input id="scanner-file" type="file" accept="image/*" capture="environment" hidden>
-
-            <div id="scanner-result" class="scanner-result-box hidden">
-                <h5 id="scanned-label">Vinho identificado:</h5>
-                <h4 id="scanned-wine-title" class="scanned-wine-name">-</h4>
-                <p id="scanned-desc" class="scanned-wine-match-desc"></p>
-                <button id="btn-use-scanned" class="btn-gold btn-full" type="button">
-                    <i class="fa-solid fa-check"></i> Usar no Buscador
-                </button>
-                <button id="btn-scan-retry" class="btn-outline btn-full btn-retry" type="button">
-                    <i class="fa-solid fa-rotate-right"></i> Tirar outra foto
-                </button>
-            </div>
         </div>
     </div>
 

@@ -1635,3 +1635,125 @@ footer {
         flex-wrap: wrap;
     }
 }
+
+/* ---------- Pratos sugeridos para o vinho ---------- */
+/* Espaço entre os cards de perfil/temperatura e a lista de pratos */
+#wf-lista { margin-top: 16px; }
+
+.wm-card-content h4.wf-prato-nome {
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+    color: var(--color-gold-bright);
+    margin-bottom: 8px;
+}
+
+/* ---------- Modal em modo "prato" (receita) ---------- */
+.tab-btn[hidden] { display: none; }
+
+.modal-wine-sub {
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    margin-bottom: 10px;
+    overflow-wrap: anywhere;
+}
+
+.recipe-desc {
+    color: var(--color-text-secondary);
+    font-size: 0.95rem;
+    line-height: 1.55;
+    margin-bottom: 16px;
+}
+
+.recipe-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.recipe-meta span {
+    background: rgba(212, 175, 55, 0.12);
+    border: 1px solid rgba(212, 175, 55, 0.25);
+    color: var(--color-gold-bright);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 30px;
+}
+
+.recipe-block h5 {
+    color: var(--color-gold-bright);
+    font-family: var(--font-heading);
+    font-size: 1.2rem;
+    margin: 0 0 10px;
+}
+
+.recipe-block + .recipe-block { margin-top: 22px; }
+
+.recipe-ingredients {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.recipe-ingredients li {
+    position: relative;
+    padding-left: 18px;
+    color: #e0e0e0;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.recipe-ingredients li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.55em;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-gold-metallic);
+}
+
+.recipe-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    counter-reset: passo;
+    display: grid;
+    gap: 12px;
+}
+
+.recipe-steps li {
+    counter-increment: passo;
+    position: relative;
+    padding-left: 38px;
+    color: #e0e0e0;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.recipe-steps li::before {
+    content: counter(passo);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(212, 175, 55, 0.15);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    color: var(--color-gold-bright);
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

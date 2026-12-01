@@ -73,6 +73,8 @@ class WineMatchApp {
         this.currentScanMatch = null;
         this.cameraStream = null;
         this.modoBusca = "prato"; // "prato" busca vinhos | "vinho" busca pratos
+        this.vinhoPesquisado = null;          // vinho da última busca "vinho -> pratos"
+        this.cacheDetalhesPrato = new Map();  // evita chamar a IA de novo para o mesmo prato
     }
 
     init() {
@@ -479,13 +481,9 @@ class WineMatchApp {
         const btnOpen = document.getElementById("btn-open-details");
         const btnClose = document.getElementById("btn-close-details");
         const tabBtns = detailsModal.querySelectorAll(".tab-btn");
-        const tabPanes = detailsModal.querySelectorAll(".tab-pane");
 
         if (btnOpen) {
-            btnOpen.addEventListener("click", () => {
-                detailsModal.classList.add("open");
-                document.body.classList.add("modal-open");
-            });
+            btnOpen.addEventListener("click", () => this.abrirModalDetalhes());
         }
 
         const closeDetails = () => {
@@ -499,16 +497,44 @@ class WineMatchApp {
         });
 
         tabBtns.forEach((btn) => {
-            btn.addEventListener("click", () => {
-                tabBtns.forEach((b) => b.classList.remove("active"));
-                tabPanes.forEach((p) => p.classList.remove("active"));
-
-                btn.classList.add("active");
-                const tabTarget = btn.getAttribute("data-tab");
-                const activePane = document.getElementById(`tab-${tabTarget}`);
-                if (activePane) activePane.classList.add("active");
-            });
+            btn.addEventListener("click", () => this.selecionarAba(btn.getAttribute("data-tab")));
         });
+    }
+
+    // Mostra a aba pedida (recipe, service ou comparison) e esconde as outras
+    selecionarAba(nome) {
+        document.querySelectorAll("#details-modal .tab-btn").forEach((b) => {
+            b.classList.toggle("active", b.getAttribute("data-tab") === nome);
+        });
+        document.querySelectorAll("#details-modal .tab-pane").forEach((p) => {
+            p.classList.toggle("active", p.id === `tab-${nome}`);
+        });
+    }
+
+    abrirModalDetalhes() {
+        const modal = document.getElementById("details-modal");
+        modal.classList.add("open");
+        document.body.classList.add("modal-open");
+        modal.scrollTop = 0;
+        const card = modal.querySelector(".modal-card");
+        if (card) card.scrollTop = 0;
+    }
+
+    // Ajusta o modal para o modo "vinho" (resultado normal) ou "prato" (com receita)
+    configurarModal(modo) {
+        const ehPrato = modo === "prato";
+        const abaReceita = document.querySelector('#details-modal .tab-btn[data-tab="recipe"]');
+        if (abaReceita) abaReceita.hidden = !ehPrato;
+
+        document.getElementById("modal-wine-sub").hidden = !ehPrato;
+        document.getElementById("modal-price-label").textContent = ehPrato ? "Preço médio do vinho:" : "Preço médio estimado:";
+        document.getElementById("modal-prices-title").textContent = ehPrato ? "Onde comprar o vinho" : "Hub de Comparação de Preços";
+
+        const icone = document.getElementById("modal-icon");
+        icone.classList.toggle("fa-wine-bottle", !ehPrato);
+        icone.classList.toggle("fa-utensils", ehPrato);
+
+        this.selecionarAba(ehPrato ? "recipe" : "service");
     }
 
     // 5. Conexão de Eventos de Busca
@@ -654,7 +680,8 @@ class WineMatchApp {
     renderizarPratos(resultado) {
         const card = document.getElementById("wine-foods-result");
         const lista = document.getElementById("wf-lista");
-        const foodInput = document.getElementById("food-input");
+
+        this.vinhoPesquisado = { nome: resultado.vinho || "", temperatura: resultado.temperatura || "" };
 
         document.getElementById("wf-vinho").textContent = resultado.vinho || "-";
         document.getElementById("wf-perfil").textContent = resultado.perfil || "-";
@@ -675,6 +702,7 @@ class WineMatchApp {
             conteudo.className = "wm-card-content";
 
             const titulo = document.createElement("h4");
+            titulo.className = "wf-prato-nome";
             titulo.textContent = item.nome || "-";
 
             const motivo = document.createElement("p");
@@ -683,12 +711,8 @@ class WineMatchApp {
             const botao = document.createElement("button");
             botao.type = "button";
             botao.className = "wm-btn-secondary wf-btn-buscar";
-            botao.textContent = "Ver vinhos para este prato";
-            botao.addEventListener("click", () => {
-                foodInput.value = item.nome;
-                this.modoBusca = "prato";
-                this.consultarSommelier();
-            });
+            botao.textContent = "Detalhes do prato";
+            botao.addEventListener("click", () => this.abrirDetalhesPrato(item, botao));
 
             conteudo.append(titulo, motivo, botao);
             bloco.appendChild(conteudo);
@@ -696,6 +720,112 @@ class WineMatchApp {
         });
 
         card.style.display = "block";
+    }
+
+    // Abre os detalhes de um prato: receita + vinho (preço, temperatura, playlist)
+    async abrirDetalhesPrato(item, botao) {
+        const vinho = this.vinhoPesquisado || { nome: "", temperatura: "" };
+        const chave = `${vinho.nome}||${item.nome}`;
+        let dados = this.cacheDetalhesPrato.get(chave);
+
+        if (!dados) {
+            const textoOriginal = botao.textContent;
+            botao.disabled = true;
+            botao.textContent = "Carregando detalhes...";
+
+            try {
+                dados = await this.chamarIA(this.montarPromptDetalhesPrato(item.nome, vinho));
+                this.cacheDetalhesPrato.set(chave, dados);
+            } catch (error) {
+                console.error("Erro ao buscar detalhes do prato:", error);
+                this.mostrarAviso(error.message);
+                return;
+            } finally {
+                botao.disabled = false;
+                botao.textContent = textoOriginal;
+            }
+        }
+
+        this.renderizarDetalhesPrato(dados, item, vinho);
+        this.abrirModalDetalhes();
+    }
+
+    montarPromptDetalhesPrato(prato, vinho) {
+        return `
+            Você é um Sommelier e Chef de alta gastronomia.
+            O usuário pesquisou o vinho "${vinho.nome}" e quer os detalhes do prato "${prato}", que foi sugerido para harmonizar com ele.
+            ${vinho.temperatura ? `A temperatura de serviço do vinho já informada ao usuário é "${vinho.temperatura}"; mantenha a mesma.` : ""}
+
+            Os preços devem ser estimativas aproximadas do mercado brasileiro, nunca valores oficiais.
+            A receita deve ser prática, com quantidades nos ingredientes e passos curtos e claros.
+
+            Responda EXCLUSIVAMENTE um objeto JSON válido, sem texto introdutório, notas ou blocos markdown, com exatamente esta estrutura:
+            {
+              "prato": "Nome do prato",
+              "descricao": "Duas frases sobre o prato e como ele se encaixa com o vinho",
+              "tempo_preparo": "Ex: 45 minutos",
+              "porcoes": "Ex: 4 porções",
+              "dificuldade": "Fácil, Média ou Difícil",
+              "ingredientes": ["500 g de ...", "2 dentes de alho"],
+              "modo_preparo": ["Primeiro passo", "Segundo passo"],
+              "temperatura": "Temperatura ideal de serviço do vinho (ex: 16°C a 18°C)",
+              "tempo_aeracao": "Tempo de aeração/decantação do vinho (ex: 30 minutos em decanter ou Não necessita aeração)",
+              "preco_medio": "Preço médio do vinho no Brasil (ex: R$ 145,00)",
+              "categoria_tier": "Classificação do vinho (ex: Custo-Benefício, Seleção Especial ou Premium)",
+              "playlist": {
+                "nome": "Estilo ou nome sugerido para playlist no Spotify",
+                "descricao": "Como essa trilha sonora enriquece a experiência do prato com o vinho"
+              },
+              "comparacao_lojas": [
+                { "loja": "Nome de loja/e-commerce de vinho", "inicial": "E", "preco": "R$ 139,90", "destaque": "Melhor Preço", "tipo_badge": "badge-cheapest" },
+                { "loja": "Nome de outra loja", "inicial": "W", "preco": "R$ 145,00", "destaque": "Frete Grátis", "tipo_badge": "badge-freeship" },
+                { "loja": "Nome de terceira loja conceituada", "inicial": "M", "preco": "R$ 149,90", "destaque": "Safra Premiada", "tipo_badge": "badge-freeship" }
+              ]
+            }
+
+            Use de 5 a 12 ingredientes e de 4 a 8 passos.
+        `;
+    }
+
+    // Preenche o modal com a receita do prato e os dados do vinho pesquisado
+    renderizarDetalhesPrato(dados, item, vinho) {
+        this.configurarModal("prato");
+
+        document.getElementById("modal-wine-tier").textContent = "Prato harmonizado";
+        document.getElementById("modal-wine-name").textContent = dados.prato || item.nome || "Prato";
+        document.getElementById("modal-wine-sub").textContent = vinho.nome ? `Combina com ${vinho.nome}` : "";
+        document.getElementById("modal-wine-price").textContent = dados.preco_medio || "-";
+
+        document.getElementById("modal-recipe-desc").textContent = dados.descricao || "";
+
+        const meta = document.getElementById("modal-recipe-meta");
+        meta.innerHTML = "";
+        [
+            ["fa-clock", dados.tempo_preparo],
+            ["fa-users", dados.porcoes],
+            ["fa-fire-burner", dados.dificuldade]
+        ].forEach(([icone, texto]) => {
+            if (!texto) return;
+            const chip = document.createElement("span");
+            const i = document.createElement("i");
+            i.className = `fa-solid ${icone}`;
+            chip.append(i, ` ${texto}`);
+            meta.appendChild(chip);
+        });
+
+        const preencherLista = (id, itens) => {
+            const lista = document.getElementById(id);
+            lista.innerHTML = "";
+            (Array.isArray(itens) ? itens : []).forEach((texto) => {
+                const li = document.createElement("li");
+                li.textContent = String(texto);
+                lista.appendChild(li);
+            });
+        };
+        preencherLista("modal-recipe-ingredients", dados.ingredientes);
+        preencherLista("modal-recipe-steps", dados.modo_preparo);
+
+        this.preencherModalComum(dados, vinho.nome, vinho.temperatura);
     }
 
     // Renderiza Card e alimenta dinamicamente todas as partes do Modal
@@ -709,15 +839,24 @@ class WineMatchApp {
         document.getElementById("res-dica").textContent = resultado.dica_ambiente || "-";
 
         // 2. Lateral do Modal de Detalhes (Nome, Preço e Categoria/Tier)
+        this.configurarModal("vinho");
         document.getElementById("modal-wine-name").textContent = resultado.vinho || "Vinho Sugerido";
         document.getElementById("modal-wine-price").textContent = resultado.preco_medio || "R$ 120,00";
         document.getElementById("modal-wine-tier").textContent = resultado.categoria_tier || "Seleção Especial";
 
-        // 3. Dicas de Serviço
-        document.getElementById("modal-wine-temp").textContent = resultado.temperatura || "16°C a 18°C";
+        // 3 a 5. Serviço, playlist e comparação de preços
+        this.preencherModalComum(resultado, resultado.vinho);
+
+        resultCard.style.display = "block";
+    }
+
+    // Partes do modal que são iguais nos dois modos: serviço, playlist e preços
+    preencherModalComum(resultado, nomeVinho, temperaturaPadrao = "") {
+        // Dicas de Serviço
+        document.getElementById("modal-wine-temp").textContent = resultado.temperatura || temperaturaPadrao || "16°C a 18°C";
         document.getElementById("modal-wine-aeration").textContent = resultado.tempo_aeracao || "Não necessita aeração prévia";
 
-        // 4. Playlist Ideal
+        // Playlist Ideal
         if (resultado.playlist) {
             const playlistTitle = document.getElementById("modal-playlist-title");
             const playlistDesc = document.getElementById("modal-playlist-desc");
@@ -731,7 +870,7 @@ class WineMatchApp {
             }
         }
 
-        // 5. Hub de Comparação de Preços
+        // Hub de Comparação de Preços
         const pricesList = document.getElementById("modal-prices-list");
         if (pricesList) {
             pricesList.innerHTML = "";
@@ -742,7 +881,7 @@ class WineMatchApp {
                 row.className = "comparison-row";
 
                 const badgeClass = item.tipo_badge === "badge-cheapest" ? "badge-cheapest" : "badge-freeship";
-                const linkBusca = `https://www.google.com/search?q=${encodeURIComponent(resultado.vinho + ' ' + item.loja)}`;
+                const linkBusca = `https://www.google.com/search?q=${encodeURIComponent((nomeVinho || "") + " " + item.loja)}`;
 
                 row.innerHTML = `
                     <div class="store-info">
@@ -762,8 +901,6 @@ class WineMatchApp {
                 pricesList.appendChild(row);
             });
         }
-
-        resultCard.style.display = "block";
     }
 
     mostrarAviso(mensagem) {

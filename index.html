@@ -352,19 +352,37 @@
                 <!-- Lateral Esquerda -->
                 <div class="modal-wine-info">
                     <div class="modal-wine-badge" id="modal-wine-tier">Seleção Especial</div>
-                    <i class="fa-solid fa-wine-bottle modal-wine-placeholder-icon"></i>
+                    <i id="modal-icon" class="fa-solid fa-wine-bottle modal-wine-placeholder-icon"></i>
                     <h3 id="modal-wine-name">Vinho Sugerido</h3>
-                    <div class="modal-wine-price-display">Preço médio estimado: <strong id="modal-wine-price">R$ 120,00</strong></div>
+                    <div id="modal-wine-sub" class="modal-wine-sub" hidden></div>
+                    <div class="modal-wine-price-display"><span id="modal-price-label">Preço médio estimado:</span> <strong id="modal-wine-price">R$ 120,00</strong></div>
                 </div>
                 
                 <!-- Conteúdo Direito: Abas -->
                 <div class="modal-wine-tabs">
                     <div class="tabs-header">
+                        <button class="tab-btn" data-tab="recipe" type="button" hidden>Receita</button>
                         <button class="tab-btn active" data-tab="service" type="button">Dicas de Serviço</button>
                         <button class="tab-btn" data-tab="comparison" type="button">Comparação de Preços</button>
                     </div>
                     
                     <div class="tabs-content">
+                        <!-- Aba Receita (só aparece quando se abre os detalhes de um prato) -->
+                        <div class="tab-pane" id="tab-recipe">
+                            <p class="recipe-desc" id="modal-recipe-desc"></p>
+                            <div class="recipe-meta" id="modal-recipe-meta"></div>
+
+                            <div class="recipe-block">
+                                <h5>Ingredientes</h5>
+                                <ul class="recipe-ingredients" id="modal-recipe-ingredients"></ul>
+                            </div>
+
+                            <div class="recipe-block">
+                                <h5>Modo de preparo</h5>
+                                <ol class="recipe-steps" id="modal-recipe-steps"></ol>
+                            </div>
+                        </div>
+
                         <!-- Aba 1: Dicas de Serviço e Playlist -->
                         <div class="tab-pane active" id="tab-service">
                             <div class="service-tips-grid">
@@ -395,7 +413,7 @@
                         
                         <!-- Aba 2: Comparação de Preços -->
                         <div class="tab-pane" id="tab-comparison">
-                            <h5>Hub de Comparação de Preços</h5>
+                            <h5 id="modal-prices-title">Hub de Comparação de Preços</h5>
                             <p class="comparison-intro">Valores aproximados. Confira o preço final direto na loja.</p>
                             
                             <div class="price-comparison-list" id="modal-prices-list">

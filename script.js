@@ -170,11 +170,18 @@ class WineMatchApp {
 
         // Botão principal: com a câmera ligada tira a foto; sem câmera abre o seletor do celular
         btnTrigger.addEventListener("click", () => {
-            if (this.cameraStream) {
-                concluirCaptura(this.capturarFoto(video));
-            } else {
+            if (!this.cameraStream) {
                 fileInput.click();
+                return;
             }
+
+            // A câmera pode estar ligada mas ainda sem o primeiro quadro
+            if (!video.videoWidth || !video.videoHeight) {
+                this.mostrarAviso("A câmera ainda está iniciando. Tente de novo em um instante.");
+                return;
+            }
+
+            concluirCaptura(this.capturarFoto(video));
         });
 
         btnGallery.addEventListener("click", () => fileInput.click());
@@ -202,7 +209,7 @@ class WineMatchApp {
 
         thumb.src = fotoBase64;
         previewBox.classList.remove("hidden");
-        foodInput.placeholder = "Adicione um detalhe (opcional) ou clique em Buscar...";
+        foodInput.placeholder = "Adicione um detalhe (opcional)";
     }
 
     removerImagem() {

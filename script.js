@@ -83,11 +83,27 @@ class WineMatchApp {
 
     init() {
         this.initAgeVerification();
+        this.initLogo();
        // this.initLoginDrawer();
         this.initScannerModal();
         this.initDetailsModal();
         this.initSommelierSearch();
         this.initTeclado();
+    }
+
+    // Clicar na logo recarrega a página (e volta ao topo, sem "#" na URL)
+    initLogo() {
+        document.querySelectorAll("#main-header .logo a").forEach((link) => {
+            link.addEventListener("click", (e) => {
+                e.preventDefault();
+                this.fecharCamera();
+                // Sem isso o navegador volta para onde a pessoa estava rolando
+                if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+                window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+                history.replaceState(null, "", window.location.pathname + window.location.search);
+                window.location.reload();
+            });
+        });
     }
 
     initTeclado() {

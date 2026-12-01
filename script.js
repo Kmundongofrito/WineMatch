@@ -72,7 +72,11 @@ class WineMatchApp {
     constructor() {
         this.imagemAnexada = null; // Guarda o base64 da foto anexada
         this.cameraStream = null;
-        this.modoBusca = "prato"; // "prato" busca vinhos | "vinho" busca pratos
+        this.modoBusca = null;    // null = ainda não sei | "prato" busca vinhos | "vinho" busca pratos
+        this.cacheTipoTexto = new Map();      // lembra se um texto digitado é vinho ou prato
+        this.pratoAtual = "";                 // prato da última busca "prato -> vinho"
+        this.vinhosSugeridos = [];            // vinhos já mostrados para esse prato
+        this.cacheOutrosVinhos = null;        // alternativas já carregadas para esse prato
         this.vinhoPesquisado = null;          // vinho da última busca "vinho -> pratos"
         this.cacheDetalhesPrato = new Map();  // evita chamar a IA de novo para o mesmo prato
     }
@@ -220,7 +224,7 @@ class WineMatchApp {
 
         thumb.src = "";
         previewBox.classList.add("hidden");
-        foodInput.placeholder = "Ex: risoto de cogumelos, picanha na brasa";
+        foodInput.placeholder = "Digite um prato ou um vinho. Ex: risoto de cogumelos, Malbec";
     }
 
     // Liga a câmera traseira (no PC usa a webcam) e mostra no <video>
@@ -287,6 +291,41 @@ class WineMatchApp {
         canvas.height = Math.round(altura * escala);
         canvas.getContext("2d").drawImage(origem, 0, 0, canvas.width, canvas.height);
         return canvas.toDataURL("image/jpeg", 0.8);
+    }
+
+    // Descobre se o texto digitado é um vinho ou um prato. Se não conseguir, assume prato.
+    async classificarTexto(texto) {
+        const chave = texto.toLowerCase();
+        if (this.cacheTipoTexto.has(chave)) return this.cacheTipoTexto.get(chave);
+
+        const prompt = `
+            Classifique o texto digitado por um usuário de um site de harmonização de vinhos:
+            "${texto}"
+
+            - "vinho": nome de um vinho, rótulo, produtor, uva ou estilo de vinho (ex: "Malbec", "Casillero del Diablo Cabernet", "espumante brut", "Chianti Classico")
+            - "prato": comida, ingrediente, refeição ou ocasião gastronômica (ex: "picanha", "jantar romântico"). Um prato que apenas usa vinho como ingrediente (ex: "coq au vin") continua sendo "prato".
+            - "outro": qualquer outra coisa
+
+            Responda EXCLUSIVAMENTE um objeto JSON válido, sem texto extra nem blocos markdown:
+            {
+              "tipo": "vinho, prato ou outro",
+              "nome": "Se vinho: o nome do vinho com a grafia corrigida. Caso contrário: vazio"
+            }
+        `;
+
+        let resultado = { tipo: "prato", nome: "" };
+        try {
+            const leitura = await this.chamarIA(prompt);
+            if (leitura && leitura.tipo === "vinho") {
+                resultado = { tipo: "vinho", nome: String(leitura.nome || "").trim() };
+            }
+        } catch (error) {
+            console.warn("Não deu para classificar o texto, seguindo como prato:", error.message);
+            return resultado; // não guarda no cache: tenta de novo na próxima
+        }
+
+        this.cacheTipoTexto.set(chave, resultado);
+        return resultado;
     }
 
     // Pergunta para a IA o que aparece na foto
@@ -476,7 +515,7 @@ class WineMatchApp {
         const btnRemoveImg = document.getElementById("btn-remove-image");
 
         searchBtn.addEventListener("click", () => this.consultarSommelier());
-        foodInput.addEventListener("input", () => { this.modoBusca = "prato"; });
+        foodInput.addEventListener("input", () => { this.modoBusca = null; });
         foodInput.addEventListener("keydown", (e) => {
             if (e.key === "Enter") this.consultarSommelier();
         });
@@ -495,6 +534,9 @@ class WineMatchApp {
         });
 
         copyBtn.addEventListener("click", () => this.copiarHarmonizacao());
+
+        const btnOutros = document.getElementById("btn-other-wines");
+        if (btnOutros) btnOutros.addEventListener("click", () => this.alternarOutrosVinhos());
     }
 
     // Busca a harmonização com a IA (aceita texto, foto ou ambos)
@@ -524,6 +566,14 @@ class WineMatchApp {
             let alvoBusca = input;
             let modo = this.modoBusca;
 
+            // Texto sem foto: descobre se o usuário digitou um vinho ou um prato
+            if (!temImagem && !modo) {
+                loadingTitle.textContent = "Entendendo o seu pedido...";
+                const leitura = await this.classificarTexto(input);
+                modo = leitura.tipo;
+                if (modo === "vinho" && leitura.nome) alvoBusca = leitura.nome;
+            }
+
             // Se houver imagem anexada, primeiro identifica o que está na foto considerando o texto digitado
             if (temImagem) {
                 loadingTitle.textContent = "Analisando a imagem enviada...";
@@ -548,7 +598,7 @@ class WineMatchApp {
             } else {
                 const prompt = this.montarPromptVinho(alvoBusca);
                 const resultado = await this.chamarIA(prompt);
-                this.renderizarResultado(resultado);
+                this.renderizarResultado(resultado, alvoBusca);
             }
         } catch (error) {
             console.error("Detalhes do erro:", error);
@@ -563,10 +613,15 @@ class WineMatchApp {
     }
 
     // Prompt principal: o usuário informou um prato (ou foto de prato) e quer o vinho ideal
-    montarPromptVinho(alvoBusca) {
+    montarPromptVinho(alvoBusca, vinhoEscolhido = "") {
+        const instrucaoVinho = vinhoEscolhido
+            ? `O usuário escolheu este vinho para acompanhar a refeição: "${vinhoEscolhido}". O campo "vinho" DEVE ser esse vinho; explique por que ele combina.`
+            : "";
+
         return `
             Você é um Sommelier e Curador Enogastronômico de alta gastronomia.
             O usuário informou a seguinte refeição ou preferência: "${alvoBusca}".
+            ${instrucaoVinho}
 
             AVALIAÇÃO DE CONTEXTO:
             - Verifique se a mensagem do usuário realmente se refere a comida, bebida, restaurante ou gastronomia.
@@ -790,8 +845,17 @@ class WineMatchApp {
     }
 
     // Renderiza Card e alimenta dinamicamente todas as partes do Modal
-    renderizarResultado(resultado) {
+    renderizarResultado(resultado, pratoBuscado = this.pratoAtual) {
         const resultCard = document.getElementById("sommelier-result");
+
+        // Alternativas: zera se for um prato novo; se for o mesmo prato (vinho escolhido), só acumula o vinho visto
+        if (pratoBuscado !== this.pratoAtual || !this.vinhosSugeridos.length) {
+            this.vinhosSugeridos = [];
+            this.cacheOutrosVinhos = null;
+        }
+        this.pratoAtual = pratoBuscado;
+        if (resultado.vinho) this.vinhosSugeridos.push(resultado.vinho);
+        this.limparOutrosVinhos();
 
         // 1. Informações no Card Principal
         document.getElementById("res-vinho").textContent = resultado.vinho || "-";
@@ -809,6 +873,138 @@ class WineMatchApp {
         this.preencherModalComum(resultado, resultado.vinho);
 
         resultCard.style.display = "block";
+    }
+
+    // ---------- Outros vinhos que combinam ----------
+    limparOutrosVinhos() {
+        const lista = document.getElementById("other-wines-list");
+        const btn = document.getElementById("btn-other-wines");
+        const rotulo = document.getElementById("btn-other-wines-label");
+        this.cacheOutrosVinhos = null;
+        if (lista) { lista.hidden = true; lista.innerHTML = ""; }
+        if (btn) { btn.disabled = false; btn.setAttribute("aria-expanded", "false"); }
+        if (rotulo) rotulo.textContent = "Outros vinhos que combinam";
+    }
+
+    // Abre/fecha a lista; na primeira vez, pede as alternativas para a IA
+    async alternarOutrosVinhos() {
+        const lista = document.getElementById("other-wines-list");
+        const btn = document.getElementById("btn-other-wines");
+        const rotulo = document.getElementById("btn-other-wines-label");
+
+        // Já carregada: só mostra ou esconde
+        if (this.cacheOutrosVinhos && lista.children.length) {
+            lista.hidden = !lista.hidden;
+            btn.setAttribute("aria-expanded", String(!lista.hidden));
+            rotulo.textContent = lista.hidden ? "Outros vinhos que combinam" : "Ocultar outros vinhos";
+            return;
+        }
+
+        btn.disabled = true;
+        rotulo.textContent = "Buscando outros vinhos...";
+
+        try {
+            const resultado = await this.chamarIA(this.montarPromptOutrosVinhos(this.pratoAtual, this.vinhosSugeridos));
+            const vinhos = (Array.isArray(resultado.vinhos) ? resultado.vinhos : []).filter((v) => v && v.vinho);
+
+            if (vinhos.length === 0) throw new Error("Não consegui encontrar outros vinhos agora. Tente novamente.");
+
+            this.cacheOutrosVinhos = vinhos;
+            this.renderizarOutrosVinhos(vinhos);
+            lista.hidden = false;
+            btn.setAttribute("aria-expanded", "true");
+            rotulo.textContent = "Ocultar outros vinhos";
+        } catch (error) {
+            console.error("Erro ao buscar outros vinhos:", error);
+            this.mostrarAviso(error.message);
+            rotulo.textContent = "Outros vinhos que combinam";
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    montarPromptOutrosVinhos(prato, jaSugeridos) {
+        return `
+            Você é um Sommelier e Curador Enogastronômico de alta gastronomia.
+            O usuário pediu uma harmonização para: "${prato}".
+            Os vinhos abaixo já foram mostrados e NÃO devem se repetir:
+            ${jaSugeridos.map((v) => `- ${v}`).join("\n")}
+
+            Sugira 3 outros vinhos que combinem com esse prato. Varie uvas, estilos ou faixas de preço
+            (por exemplo, uma opção mais em conta, uma clássica e uma diferente) para dar escolha real ao usuário.
+            Os preços devem ser estimativas aproximadas do mercado brasileiro, nunca valores oficiais.
+
+            Responda EXCLUSIVAMENTE um objeto JSON válido, sem texto introdutório nem blocos markdown, com esta estrutura:
+            {
+              "vinhos": [
+                {
+                  "vinho": "Nome do vinho com variedade e região",
+                  "motivo": "Em uma ou duas frases, por que combina com o prato",
+                  "preco_medio": "Preço médio no Brasil (ex: R$ 89,00)",
+                  "categoria_tier": "Custo-Benefício, Seleção Especial ou Premium"
+                }
+              ]
+            }
+        `;
+    }
+
+    renderizarOutrosVinhos(vinhos) {
+        const lista = document.getElementById("other-wines-list");
+        lista.innerHTML = "";
+
+        vinhos.forEach((item) => {
+            const bloco = document.createElement("div");
+            bloco.className = "wm-card wm-card-full";
+
+            const conteudo = document.createElement("div");
+            conteudo.className = "wm-card-content";
+
+            const titulo = document.createElement("h4");
+            titulo.className = "wf-prato-nome";
+            titulo.textContent = item.vinho;
+
+            const motivo = document.createElement("p");
+            motivo.textContent = item.motivo || "";
+
+            const meta = document.createElement("div");
+            meta.className = "wm-others-meta";
+            [item.categoria_tier, item.preco_medio].forEach((texto) => {
+                if (!texto) return;
+                const chip = document.createElement("span");
+                chip.textContent = texto;
+                meta.appendChild(chip);
+            });
+
+            const botao = document.createElement("button");
+            botao.type = "button";
+            botao.className = "wm-btn-secondary wf-btn-buscar";
+            botao.textContent = "Escolher este vinho";
+            botao.addEventListener("click", () => this.escolherOutroVinho(item.vinho, botao));
+
+            conteudo.append(titulo, motivo, meta, botao);
+            bloco.appendChild(conteudo);
+            lista.appendChild(bloco);
+        });
+    }
+
+    // Troca o vinho principal pelo escolhido, com detalhes completos (serviço, playlist, preços)
+    async escolherOutroVinho(nomeVinho, botao) {
+        const textoOriginal = botao.textContent;
+        botao.disabled = true;
+        botao.textContent = "Carregando...";
+
+        try {
+            const prompt = this.montarPromptVinho(this.pratoAtual, nomeVinho);
+            const resultado = await this.chamarIA(prompt);
+            resultado.vinho = resultado.vinho || nomeVinho;
+            this.renderizarResultado(resultado, this.pratoAtual);
+            document.getElementById("results-section").scrollIntoView({ behavior: "smooth" });
+        } catch (error) {
+            console.error("Erro ao trocar de vinho:", error);
+            this.mostrarAviso(error.message);
+            botao.disabled = false;
+            botao.textContent = textoOriginal;
+        }
     }
 
     // Partes do modal que são iguais nos dois modos: serviço, playlist e preços

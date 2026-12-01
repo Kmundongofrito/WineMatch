@@ -1743,3 +1743,41 @@ footer {
     align-items: center;
     justify-content: center;
 }
+
+
+/* ---------- Outros vinhos que combinam ---------- */
+.wm-others {
+    margin-top: 28px;
+    padding-top: 24px;
+    border-top: 1px solid rgba(212, 175, 55, 0.18);
+    text-align: center;
+}
+
+.wm-others-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.wm-others-list {
+    margin-top: 20px;
+    text-align: left;
+}
+
+.wm-others-list[hidden] { display: none; }
+
+.wm-others-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.wm-others-meta span {
+    background: rgba(212, 175, 55, 0.12);
+    border: 1px solid rgba(212, 175, 55, 0.25);
+    color: var(--color-gold-bright);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 30px;
+}

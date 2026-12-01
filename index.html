@@ -148,7 +148,7 @@
 
                         <div class="search-bar">
                             <i class="fa-solid fa-utensils search-icon"></i>
-                            <input type="text" id="food-input" maxlength="120" aria-label="Prato ou refeição" placeholder="Ex: risoto de cogumelos, picanha na brasa">
+                            <input type="text" id="food-input" maxlength="120" aria-label="Prato ou vinho" placeholder="Digite um prato ou um vinho. Ex: risoto de cogumelos, Malbec">
                             <button id="btn-scan-label" class="btn-scan" title="Fotografar vinho ou prato" aria-label="Fotografar vinho ou prato" type="button">
                                 <i class="fa-solid fa-camera"></i>
                             </button>
@@ -252,6 +252,14 @@
                     <button id="btn-open-details" class="btn-gold" type="button">
                         <i class="fa-solid fa-circle-info"></i> Ver Detalhes, Preços e Playlist
                     </button>
+                </div>
+
+                <!-- Alternativas ao vinho sugerido -->
+                <div class="wm-others">
+                    <button id="btn-other-wines" class="wm-btn-secondary wm-others-btn" type="button" aria-expanded="false" aria-controls="other-wines-list">
+                        <i class="fa-solid fa-wine-bottle"></i> <span id="btn-other-wines-label">Outros vinhos que combinam</span>
+                    </button>
+                    <div id="other-wines-list" class="wm-result-grid wm-others-list" hidden></div>
                 </div>
             </div>
         </div>

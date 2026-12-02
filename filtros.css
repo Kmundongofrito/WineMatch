@@ -1,0 +1,101 @@
+/* ===== Filtros (cole no final do style.css) ===== */
+.filters-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 140px;
+    min-width: 130px;
+}
+
+.filter-field label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.filter-field select,
+.filter-price-wrap {
+    height: 46px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #222;
+    font-family: inherit;
+    font-size: 0.95rem;
+}
+
+.filter-field select {
+    padding: 0 12px;
+    cursor: pointer;
+}
+
+.filter-price-wrap {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+}
+
+.filter-prefix {
+    font-weight: 600;
+    color: #7a1f3d;
+}
+
+.filter-price-wrap input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 0.95rem;
+    color: #222;
+}
+
+.filter-field select:focus,
+.filter-price-wrap:focus-within {
+    outline: 2px solid var(--gold, #c9a45c);
+    outline-offset: 1px;
+}
+
+.filter-clear {
+    height: 46px;
+    padding: 0 16px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 10px;
+    background: transparent;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.filter-clear:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.filter-clear[hidden] {
+    display: none;
+}
+
+.filters-hint {
+    margin: 8px 0 0;
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+@media (max-width: 600px) {
+    .filter-field {
+        flex: 1 1 calc(50% - 12px);
+    }
+}

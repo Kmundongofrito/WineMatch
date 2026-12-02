@@ -158,6 +158,48 @@
                         Buscar Harmonização
                     </button>
                 </div>
+
+                <!-- Filtros: preço é digitado; suavidez, tanino e acidez são escolhidos -->
+                <div class="filters-bar" id="filters-bar">
+                    <div class="filter-field filter-price">
+                        <label for="filtro-preco">Preço máximo</label>
+                        <div class="filter-price-wrap">
+                            <span class="filter-prefix">R$</span>
+                            <input type="text" id="filtro-preco" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="Ex: 100">
+                        </div>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filtro-suavidez">Suavidez</label>
+                        <select id="filtro-suavidez">
+                            <option value="">Qualquer</option>
+                            <option value="Seco">Seco</option>
+                            <option value="Meio seco">Meio seco</option>
+                            <option value="Suave">Suave</option>
+                        </select>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filtro-tanino">Tanino</label>
+                        <select id="filtro-tanino">
+                            <option value="">Qualquer</option>
+                            <option value="Baixo">Baixo</option>
+                            <option value="Médio">Médio</option>
+                            <option value="Alto">Alto</option>
+                        </select>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filtro-acidez">Acidez</label>
+                        <select id="filtro-acidez">
+                            <option value="">Qualquer</option>
+                            <option value="Baixa">Baixa</option>
+                            <option value="Média">Média</option>
+                            <option value="Alta">Alta</option>
+                        </select>
+                    </div>
+                    <button type="button" id="btn-limpar-filtros" class="filter-clear" hidden>
+                        <i class="fa-solid fa-xmark"></i> Limpar filtros
+                    </button>
+                </div>
+                <p class="filters-hint">Os filtros valem para a busca por prato.</p>
                 <div class="hero-chips">
                     <span class="hero-chips-label">Sem ideia do que servir? Experimente:</span>
                     <button type="button" class="chip-prato">Picanha na brasa</button>

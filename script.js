@@ -79,6 +79,7 @@ class WineMatchApp {
         this.cacheOutrosVinhos = null;        // alternativas já carregadas para esse prato
         this.vinhoPesquisado = null;          // vinho da última busca "vinho -> pratos"
         this.cacheDetalhesPrato = new Map();  // evita chamar a IA de novo para o mesmo prato
+        this.filtrosAtuais = null;            // filtros usados na última busca por prato
     }
 
     init() {
@@ -536,6 +537,8 @@ class WineMatchApp {
             if (e.key === "Enter") this.consultarSommelier();
         });
 
+        this.initFiltros();
+
         if (btnRemoveImg) {
             btnRemoveImg.addEventListener("click", () => this.removerImagem());
         }
@@ -555,6 +558,96 @@ class WineMatchApp {
         if (btnOutros) btnOutros.addEventListener("click", () => this.alternarOutrosVinhos());
     }
 
+    // ---------- Filtros (preço digitado + suavidez, tanino e acidez por opção) ----------
+    initFiltros() {
+        const preco = document.getElementById("filtro-preco");
+        const selects = ["filtro-suavidez", "filtro-tanino", "filtro-acidez"].map((id) => document.getElementById(id));
+        const btnLimpar = document.getElementById("btn-limpar-filtros");
+        if (!preco || selects.some((s) => !s)) return;
+
+        // No campo de preço só entram números, vírgula e ponto
+        preco.addEventListener("input", () => {
+            preco.value = preco.value.replace(/[^\d.,]/g, "");
+            this.atualizarBotaoLimpar();
+        });
+        preco.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") this.consultarSommelier();
+        });
+        selects.forEach((s) => s.addEventListener("change", () => this.atualizarBotaoLimpar()));
+
+        if (btnLimpar) {
+            btnLimpar.addEventListener("click", () => {
+                preco.value = "";
+                selects.forEach((s) => { s.value = ""; });
+                this.atualizarBotaoLimpar();
+            });
+        }
+    }
+
+    // O botão "Limpar filtros" só aparece quando há algum filtro preenchido
+    atualizarBotaoLimpar() {
+        const btnLimpar = document.getElementById("btn-limpar-filtros");
+        if (!btnLimpar) return;
+        const algum = document.getElementById("filtro-preco").value.trim() !== ""
+            || ["filtro-suavidez", "filtro-tanino", "filtro-acidez"].some((id) => document.getElementById(id).value !== "");
+        btnLimpar.hidden = !algum;
+    }
+
+    // Lê os filtros da tela. Aceita 100, 89,90, 89.90 e 1.200,50
+    lerFiltros() {
+        const campoPreco = document.getElementById("filtro-preco");
+        const bruto = campoPreco ? campoPreco.value.trim() : "";
+        let preco = null;
+        let precoInvalido = false;
+
+        if (bruto) {
+            let limpo = bruto;
+            if (limpo.includes(",")) {
+                limpo = limpo.replace(/\./g, "").replace(",", ".");
+            } else if (/^\d{1,3}(\.\d{3})+$/.test(limpo)) {
+                limpo = limpo.replace(/\./g, "");
+            }
+            const valor = Number(limpo);
+            if (Number.isFinite(valor) && valor > 0) preco = valor;
+            else precoInvalido = true;
+        }
+
+        const pegar = (id) => {
+            const el = document.getElementById(id);
+            return el ? el.value : "";
+        };
+
+        return {
+            preco,
+            precoInvalido,
+            suavidez: pegar("filtro-suavidez"),
+            tanino: pegar("filtro-tanino"),
+            acidez: pegar("filtro-acidez")
+        };
+    }
+
+    // Transforma os filtros em instruções para a IA (vazio se nenhum filtro foi usado)
+    textoFiltros(filtros, varios = false) {
+        if (!filtros) return "";
+
+        const regras = [];
+        if (filtros.preco) {
+            const valor = filtros.preco.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            regras.push(`- Preço: no máximo R$ ${valor}. O "preco_medio"${varios ? "" : " e os preços das lojas"} devem ficar dentro desse limite.`);
+        }
+        if (filtros.suavidez) regras.push(`- Suavidez: ${filtros.suavidez} (seco, meio seco ou suave, conforme o açúcar residual).`);
+        if (filtros.tanino) regras.push(`- Tanino: ${filtros.tanino}.`);
+        if (filtros.acidez) regras.push(`- Acidez: ${filtros.acidez}.`);
+        if (!regras.length) return "";
+
+        const aviso = varios ? "no campo \"motivo\"" : "no campo \"harmonizacao\"";
+        return `
+            FILTROS ESCOLHIDOS PELO USUÁRIO (${varios ? "todos os vinhos sugeridos" : "o vinho sugerido"} devem respeitar todos):
+            ${regras.join("\n            ")}
+            Se for impossível atender a todos ao mesmo tempo, escolha a opção mais próxima e avise ${aviso} qual filtro não foi atendido por completo.
+        `;
+    }
+
     // Busca a harmonização com a IA (aceita texto, foto ou ambos)
     async consultarSommelier() {
         const input = document.getElementById("food-input").value.trim();
@@ -569,6 +662,17 @@ class WineMatchApp {
             this.mostrarAviso("Digite um prato ou anexe uma foto para buscar a harmonização.");
             return;
         }
+
+        const filtros = this.lerFiltros();
+        if (filtros.precoInvalido) {
+            this.mostrarAviso("Digite o preço máximo só com números. Ex: 100 ou 89,90.");
+            return;
+        }
+        // Filtros diferentes da busca anterior: as alternativas guardadas não valem mais
+        if (JSON.stringify(filtros) !== JSON.stringify(this.filtrosAtuais)) {
+            this.pratoAtual = "";
+        }
+        this.filtrosAtuais = filtros;
 
         searchBtn.disabled = true;
         loading.style.display = "block";
@@ -634,10 +738,14 @@ class WineMatchApp {
             ? `O usuário escolheu este vinho para acompanhar a refeição: "${vinhoEscolhido}". O campo "vinho" DEVE ser esse vinho; explique por que ele combina.`
             : "";
 
+        // Se o usuário já escolheu um vinho específico, os filtros não entram
+        const instrucaoFiltros = vinhoEscolhido ? "" : this.textoFiltros(this.filtrosAtuais);
+
         return `
             Você é um Sommelier e Curador Enogastronômico de alta gastronomia.
             O usuário informou a seguinte refeição ou preferência: "${alvoBusca}".
             ${instrucaoVinho}
+            ${instrucaoFiltros}
 
             AVALIAÇÃO DE CONTEXTO:
             - Verifique se a mensagem do usuário realmente se refere a comida, bebida, restaurante ou gastronomia.
@@ -946,8 +1054,10 @@ class WineMatchApp {
             Os vinhos abaixo já foram mostrados e NÃO devem se repetir:
             ${jaSugeridos.map((v) => `- ${v}`).join("\n")}
 
+            ${this.textoFiltros(this.filtrosAtuais, true)}
             Sugira 3 outros vinhos que combinem com esse prato. Varie uvas, estilos ou faixas de preço
-            (por exemplo, uma opção mais em conta, uma clássica e uma diferente) para dar escolha real ao usuário.
+            (por exemplo, uma opção mais em conta, uma clássica e uma diferente) para dar escolha real ao usuário,
+            sempre dentro dos filtros acima, se houver.
             Os preços devem ser estimativas aproximadas do mercado brasileiro, nunca valores oficiais.
 
             Responda EXCLUSIVAMENTE um objeto JSON válido, sem texto introdutório nem blocos markdown, com esta estrutura:

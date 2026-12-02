@@ -24,6 +24,115 @@
     
     <!-- CSS Externo -->
     <link rel="stylesheet" href="style.css">
+
+    <!-- Estilo dos filtros (preço e suavidez) -->
+    <style>
+        .filters-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 16px 28px;
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 18px;
+            padding: 14px 20px;
+            background: rgba(20, 8, 12, 0.55);
+            border: 1px solid rgba(212, 175, 55, 0.28);
+            border-radius: 16px;
+            backdrop-filter: blur(6px);
+        }
+        .filter-group { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+        .filter-label {
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #d9b95b;
+        }
+        .filter-price-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 150px;
+            height: 40px;
+            box-sizing: border-box;
+            padding: 0 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            background: rgba(255, 255, 255, 0.06);
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .filter-price-wrap:hover,
+        .filter-price-wrap:focus-within { border-color: #e8c872; background: rgba(255, 255, 255, 0.1); }
+        .filter-prefix { color: #e8c872; font-weight: 600; }
+        .filter-price-wrap input {
+            flex: 1;
+            min-width: 0;
+            border: 0;
+            outline: 0;
+            background: transparent;
+            color: #f5ece0;
+            font: inherit;
+            font-size: 0.95rem;
+        }
+        .filter-price-wrap input::placeholder { color: rgba(240, 228, 208, 0.45); }
+
+        .filter-options { display: flex; flex-wrap: wrap; gap: 8px; }
+        .filter-option { position: relative; cursor: pointer; }
+        .filter-option input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .filter-option span {
+            display: inline-flex;
+            align-items: center;
+            height: 40px;
+            box-sizing: border-box;
+            padding: 0 16px;
+            border-radius: 999px;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            background: rgba(255, 255, 255, 0.06);
+            color: #f0e4d0;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        .filter-option:hover span { border-color: #e8c872; }
+        .filter-option input:checked + span {
+            background: linear-gradient(135deg, #f0d98c, #d4af37);
+            border-color: transparent;
+            color: #2a0f17;
+            font-weight: 600;
+        }
+        .filter-option input:focus-visible + span { outline: 2px solid #e8c872; outline-offset: 2px; }
+
+        .filter-clear {
+            height: 40px;
+            padding: 0 16px;
+            border-radius: 999px;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            background: transparent;
+            color: #e8c872;
+            font: inherit;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .filter-clear:hover { background: rgba(212, 175, 55, 0.12); }
+        .filter-clear[hidden] { display: none; }
+
+        .filters-hint { margin: 8px 0 0; font-size: 0.78rem; text-align: center; color: rgba(240, 228, 208, 0.6); }
+
+        @media (max-width: 700px) {
+            .filters-bar { flex-direction: column; align-items: stretch; }
+            .filter-price-wrap { width: 100%; }
+        }
+    </style>
 </head>
 <body>
 
@@ -159,44 +268,28 @@
                     </button>
                 </div>
 
-                <!-- Filtros: preço é digitado; suavidez, tanino e acidez são escolhidos -->
+                <!-- Filtros: preço é digitado e suavidez é escolhida -->
                 <div class="filters-bar" id="filters-bar">
-                    <div class="filter-field filter-price">
-                        <label for="filtro-preco">Preço máximo</label>
+                    <div class="filter-group">
+                        <label class="filter-label" for="filtro-preco">Preço máximo</label>
                         <div class="filter-price-wrap">
                             <span class="filter-prefix">R$</span>
                             <input type="text" id="filtro-preco" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="Ex: 100">
                         </div>
                     </div>
-                    <div class="filter-field">
-                        <label for="filtro-suavidez">Suavidez</label>
-                        <select id="filtro-suavidez">
-                            <option value="">Qualquer</option>
-                            <option value="Seco">Seco</option>
-                            <option value="Meio seco">Meio seco</option>
-                            <option value="Suave">Suave</option>
-                        </select>
+
+                    <div class="filter-group">
+                        <span class="filter-label" id="label-suavidez">Suavidez</span>
+                        <div class="filter-options" role="radiogroup" aria-labelledby="label-suavidez">
+                            <label class="filter-option"><input type="radio" name="filtro-suavidez" value="" checked><span>Qualquer</span></label>
+                            <label class="filter-option"><input type="radio" name="filtro-suavidez" value="Seco"><span>Seco</span></label>
+                            <label class="filter-option"><input type="radio" name="filtro-suavidez" value="Meio seco"><span>Meio seco</span></label>
+                            <label class="filter-option"><input type="radio" name="filtro-suavidez" value="Suave"><span>Suave</span></label>
+                        </div>
                     </div>
-                    <div class="filter-field">
-                        <label for="filtro-tanino">Tanino</label>
-                        <select id="filtro-tanino">
-                            <option value="">Qualquer</option>
-                            <option value="Baixo">Baixo</option>
-                            <option value="Médio">Médio</option>
-                            <option value="Alto">Alto</option>
-                        </select>
-                    </div>
-                    <div class="filter-field">
-                        <label for="filtro-acidez">Acidez</label>
-                        <select id="filtro-acidez">
-                            <option value="">Qualquer</option>
-                            <option value="Baixa">Baixa</option>
-                            <option value="Média">Média</option>
-                            <option value="Alta">Alta</option>
-                        </select>
-                    </div>
+
                     <button type="button" id="btn-limpar-filtros" class="filter-clear" hidden>
-                        <i class="fa-solid fa-xmark"></i> Limpar filtros
+                        <i class="fa-solid fa-xmark"></i> Limpar
                     </button>
                 </div>
                 <p class="filters-hint">Os filtros valem para a busca por prato.</p>

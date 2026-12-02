@@ -558,12 +558,12 @@ class WineMatchApp {
         if (btnOutros) btnOutros.addEventListener("click", () => this.alternarOutrosVinhos());
     }
 
-    // ---------- Filtros (preço digitado + suavidez, tanino e acidez por opção) ----------
+    // ---------- Filtros (preço digitado + suavidez por opção) ----------
     initFiltros() {
         const preco = document.getElementById("filtro-preco");
-        const selects = ["filtro-suavidez", "filtro-tanino", "filtro-acidez"].map((id) => document.getElementById(id));
+        const opcoes = document.querySelectorAll('input[name="filtro-suavidez"]');
         const btnLimpar = document.getElementById("btn-limpar-filtros");
-        if (!preco || selects.some((s) => !s)) return;
+        if (!preco || !opcoes.length) return;
 
         // No campo de preço só entram números, vírgula e ponto
         preco.addEventListener("input", () => {
@@ -573,24 +573,30 @@ class WineMatchApp {
         preco.addEventListener("keydown", (e) => {
             if (e.key === "Enter") this.consultarSommelier();
         });
-        selects.forEach((s) => s.addEventListener("change", () => this.atualizarBotaoLimpar()));
+        opcoes.forEach((o) => o.addEventListener("change", () => this.atualizarBotaoLimpar()));
 
         if (btnLimpar) {
             btnLimpar.addEventListener("click", () => {
                 preco.value = "";
-                selects.forEach((s) => { s.value = ""; });
+                const padrao = document.querySelector('input[name="filtro-suavidez"][value=""]');
+                if (padrao) padrao.checked = true;
                 this.atualizarBotaoLimpar();
             });
         }
     }
 
-    // O botão "Limpar filtros" só aparece quando há algum filtro preenchido
+    // Opção de suavidez marcada na tela ("" = qualquer)
+    lerSuavidez() {
+        const marcada = document.querySelector('input[name="filtro-suavidez"]:checked');
+        return marcada ? marcada.value : "";
+    }
+
+    // O botão "Limpar" só aparece quando há algum filtro preenchido
     atualizarBotaoLimpar() {
         const btnLimpar = document.getElementById("btn-limpar-filtros");
         if (!btnLimpar) return;
-        const algum = document.getElementById("filtro-preco").value.trim() !== ""
-            || ["filtro-suavidez", "filtro-tanino", "filtro-acidez"].some((id) => document.getElementById(id).value !== "");
-        btnLimpar.hidden = !algum;
+        const preco = document.getElementById("filtro-preco").value.trim();
+        btnLimpar.hidden = !(preco || this.lerSuavidez());
     }
 
     // Lê os filtros da tela. Aceita 100, 89,90, 89.90 e 1.200,50
@@ -612,18 +618,7 @@ class WineMatchApp {
             else precoInvalido = true;
         }
 
-        const pegar = (id) => {
-            const el = document.getElementById(id);
-            return el ? el.value : "";
-        };
-
-        return {
-            preco,
-            precoInvalido,
-            suavidez: pegar("filtro-suavidez"),
-            tanino: pegar("filtro-tanino"),
-            acidez: pegar("filtro-acidez")
-        };
+        return { preco, precoInvalido, suavidez: this.lerSuavidez() };
     }
 
     // Transforma os filtros em instruções para a IA (vazio se nenhum filtro foi usado)
@@ -636,8 +631,6 @@ class WineMatchApp {
             regras.push(`- Preço: no máximo R$ ${valor}. O "preco_medio"${varios ? "" : " e os preços das lojas"} devem ficar dentro desse limite.`);
         }
         if (filtros.suavidez) regras.push(`- Suavidez: ${filtros.suavidez} (seco, meio seco ou suave, conforme o açúcar residual).`);
-        if (filtros.tanino) regras.push(`- Tanino: ${filtros.tanino}.`);
-        if (filtros.acidez) regras.push(`- Acidez: ${filtros.acidez}.`);
         if (!regras.length) return "";
 
         const aviso = varios ? "no campo \"motivo\"" : "no campo \"harmonizacao\"";
